@@ -511,7 +511,8 @@ fn test_resolution() -> TestResult {
     ------- stderr -------
     Resolving conflicts in: file
     Error: Failed to resolve conflicts
-    Caused by: Tool exited with exit status: 1, but did not produce valid conflict markers (run with --debug to see the exact invocation)
+    Caused by: Tool exited with exit status: 1, but did not produce valid conflict markers
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");
@@ -633,7 +634,8 @@ fn check_resolve_produces_input_file(
         ------- stderr -------
         Resolving conflicts in: $FILENAME
         Error: Failed to resolve conflicts
-        Caused by: The output file is either unchanged or empty after the editor quit (run with --debug to see the exact invocation).
+        Caused by: The output file is either unchanged or empty after the editor quit.
+        Hint: Run with --debug to see the exact invocation.
         [EOF]
         [exit status: 1]
         ");
@@ -2100,7 +2102,8 @@ fn test_multiple_conflicts_with_error() -> TestResult {
     Once the conflicts are resolved, you can inspect the result with `jj diff`.
     Then run `jj squash` to move the resolution into the conflicted commit.
     Error: Stopped due to error after resolving 1 conflicts
-    Caused by: The output file is either unchanged or empty after the editor quit (run with --debug to see the exact invocation).
+    Caused by: The output file is either unchanged or empty after the editor quit.
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");
@@ -2152,7 +2155,8 @@ fn test_multiple_conflicts_with_error() -> TestResult {
     Once the conflicts are resolved, you can inspect the result with `jj diff`.
     Then run `jj squash` to move the resolution into the conflicted commit.
     Error: Stopped due to error after resolving 1 conflicts
-    Caused by: Tool exited with exit status: 1 (run with --debug to see the exact invocation)
+    Caused by: Tool exited with exit status: 1
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");
@@ -2186,7 +2190,8 @@ fn test_multiple_conflicts_with_error() -> TestResult {
     ------- stderr -------
     Resolving conflicts in: file1
     Error: Failed to resolve conflicts
-    Caused by: Tool exited with exit status: 1 (run with --debug to see the exact invocation)
+    Caused by: Tool exited with exit status: 1
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");
@@ -2391,7 +2396,8 @@ fn test_resolve_with_text_editor() -> TestResult {
     ------- stderr -------
     Resolving conflicts in: file
     Error: Failed to resolve conflicts
-    Caused by: The output file is either unchanged or empty after the editor quit (run with --debug to see the exact invocation).
+    Caused by: The output file is either unchanged or empty after the editor quit.
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");

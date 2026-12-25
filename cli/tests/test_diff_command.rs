@@ -3377,7 +3377,8 @@ fn test_diff_external_tool() -> TestResult {
     insta_portable_exit_status.bind(|| {
         insta::assert_snapshot!(output, @"
         ------- stderr -------
-        Warning: Tool exited with <exit status>: 1 (run with --debug to see the exact invocation).
+        Warning: Tool exited with <exit status>: 1.
+        Hint: Run with --debug to see the exact invocation.
         [EOF]
         ");
     });
@@ -3518,7 +3519,8 @@ fn test_diff_external_tool() -> TestResult {
     diff
     [EOF]
     ------- stderr -------
-    Warning: Tool exited with exit status: 1 (run with --debug to see the exact invocation).
+    Warning: Tool exited with exit status: 1.
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     ");
 
