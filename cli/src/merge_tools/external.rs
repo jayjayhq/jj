@@ -162,23 +162,37 @@ impl ExternalMergeTool {
 pub enum ExternalToolError {
     #[error("Error setting up temporary directory")]
     SetUpDir(#[source] std::io::Error),
-    // TODO: Remove the "(run with --debug to see the exact invocation)"
-    // from this and other errors. Print it as a hint but only if --debug is *not* set.
-    #[error("Error executing '{tool_binary}' (run with --debug to see the exact invocation)")]
+    #[error("Error executing '{tool_binary}'")]
     FailedToExecute {
         tool_binary: String,
         #[source]
         source: std::io::Error,
     },
-    #[error("Tool exited with {exit_status} (run with --debug to see the exact invocation)")]
+    #[error("Tool exited with {exit_status}")]
     ToolAborted { exit_status: ExitStatus },
-    #[error(
-        "Tool exited with {exit_status}, but did not produce valid conflict markers (run with \
-         --debug to see the exact invocation)"
-    )]
+    #[error("Tool exited with {exit_status}, but did not produce valid conflict markers")]
     InvalidConflictMarkers { exit_status: ExitStatus },
     #[error("I/O error")]
     Io(#[source] std::io::Error),
+}
+
+impl ExternalToolError {
+    /// Returns a hint to show along with this error.
+    pub fn hint(&self) -> Option<&'static str> {
+        match self {
+            Self::FailedToExecute { .. }
+            | Self::ToolAborted { .. }
+            | Self::InvalidConflictMarkers { .. } => debug_invocation_hint(),
+            Self::SetUpDir(_) | Self::Io(_) => None,
+        }
+    }
+}
+
+/// Returns a hint about how to see the exact tool invocation, or `None` if
+/// invocations are already being logged, such as when `--debug` is set.
+pub fn debug_invocation_hint() -> Option<&'static str> {
+    (!tracing::enabled!(tracing::Level::INFO))
+        .then_some("Run with --debug to see the exact invocation.")
 }
 
 async fn run_mergetool_external_single_file(
@@ -473,11 +487,10 @@ pub fn invoke_external_diff(
         .code()
         .is_some_and(|status| tool.diff_expected_exit_codes.contains(&status));
     if !exit_ok {
-        writeln!(
-            ui.warning_default(),
-            "Tool exited with {exit_status} (run with --debug to see the exact invocation).",
-        )
-        .ok();
+        writeln!(ui.warning_default(), "Tool exited with {exit_status}.").ok();
+        if let Some(hint) = debug_invocation_hint() {
+            writeln!(ui.hint_default(), "{hint}").ok();
+        }
     }
     copy_result.map_err(ExternalToolError::Io)?;
     Ok(())

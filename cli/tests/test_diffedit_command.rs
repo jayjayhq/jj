@@ -110,7 +110,8 @@ fn test_diffedit() -> TestResult {
     insta::assert_snapshot!(output.normalize_stderr_exit_status(), @"
     ------- stderr -------
     Error: Failed to edit diff
-    Caused by: Tool exited with exit status: 1 (run with --debug to see the exact invocation)
+    Caused by: Tool exited with exit status: 1
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");
@@ -236,6 +237,24 @@ fn test_diffedit() -> TestResult {
     D file1
     [EOF]
     ");
+    Ok(())
+}
+
+#[test]
+fn test_diffedit_tool_error_with_debug() -> TestResult {
+    let mut test_env = TestEnvironment::default();
+    let edit_script = test_env.set_up_fake_diff_editor();
+    test_env.run_jj_in(".", ["git", "init", "repo"]).success();
+    let work_dir = test_env.work_dir("repo");
+    work_dir.write_file("file", "a\n");
+    std::fs::write(&edit_script, "fail")?;
+
+    // The hint isn't shown if the invocation is already logged
+    let output = work_dir.run_jj(["diffedit", "--debug"]);
+    let stderr = output.stderr.raw();
+    assert!(stderr.contains("Invoking the external diff editor"));
+    assert!(stderr.contains("Caused by: Tool exited with"));
+    assert!(!stderr.contains("Hint:"));
     Ok(())
 }
 
@@ -791,7 +810,8 @@ fn test_diffedit_old_restore_interactive_tests() -> TestResult {
     insta::assert_snapshot!(output.normalize_stderr_exit_status(), @"
     ------- stderr -------
     Error: Failed to edit diff
-    Caused by: Tool exited with exit status: 1 (run with --debug to see the exact invocation)
+    Caused by: Tool exited with exit status: 1
+    Hint: Run with --debug to see the exact invocation.
     [EOF]
     [exit status: 1]
     ");

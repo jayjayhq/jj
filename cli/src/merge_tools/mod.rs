@@ -58,6 +58,7 @@ use self::diff_working_copies::DiffCheckoutError;
 pub use self::external::DiffToolMode;
 pub use self::external::ExternalMergeTool;
 use self::external::ExternalToolError;
+use self::external::debug_invocation_hint;
 use self::external::edit_diff_external;
 pub use self::external::generate_diff;
 pub use self::external::invoke_external_diff;
@@ -118,15 +119,29 @@ pub enum ConflictResolveError {
     ConflictTooComplicated { path: RepoPathBuf, sides: usize },
     #[error("{path:?} has conflicts in executable bit\n{summary}", summary = summary.trim_end())]
     ExecutableConflict { path: RepoPathBuf, summary: String },
-    #[error(
-        "The output file is either unchanged or empty after the editor quit (run with --debug to \
-         see the exact invocation)."
-    )]
+    #[error("The output file is either unchanged or empty after the editor quit.")]
     EmptyOrUnchanged,
     #[error(transparent)]
     Backend(#[from] jj_lib::backend::BackendError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+impl ConflictResolveError {
+    /// Returns a hint to show along with this error.
+    pub fn hint(&self) -> Option<&'static str> {
+        match self {
+            Self::ExternalTool(err) => err.hint(),
+            Self::ConflictTooComplicated { .. } => Some(
+                "Edit the conflict markers to resolve this, e.g. with `jj resolve --tool :editor`.",
+            ),
+            Self::ExecutableConflict { .. } => {
+                Some("Use `jj file chmod` to update the executable bit.")
+            }
+            Self::EmptyOrUnchanged => debug_invocation_hint(),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Error)]

@@ -85,6 +85,7 @@ use crate::formatter::Formatter;
 use crate::formatter::FormatterExt as _;
 use crate::merge_tools::ConflictResolveError;
 use crate::merge_tools::DiffEditError;
+use crate::merge_tools::DiffGenerateError;
 use crate::merge_tools::MergeToolConfigError;
 use crate::merge_tools::MergeToolPartialResolutionError;
 use crate::revset_util::BookmarkNameParseError;
@@ -599,14 +600,28 @@ impl From<ConvergeError> for CommandError {
 
 impl From<DiffEditError> for CommandError {
     fn from(err: DiffEditError) -> Self {
-        user_error_with_message("Failed to edit diff", err)
+        let hint = match &err {
+            DiffEditError::ExternalTool(err) => err.hint().map(str::to_owned),
+            _ => None,
+        };
+        let mut cmd_err = user_error_with_message("Failed to edit diff", err);
+        cmd_err.extend_hints(hint);
+        cmd_err
     }
 }
 
 impl From<DiffRenderError> for CommandError {
     fn from(err: DiffRenderError) -> Self {
         match err {
-            DiffRenderError::DiffGenerate(_) => user_error(err),
+            DiffRenderError::DiffGenerate(ref source) => {
+                let hint = match source {
+                    DiffGenerateError::ExternalTool(err) => err.hint().map(str::to_owned),
+                    DiffGenerateError::DiffCheckoutError(_) => None,
+                };
+                let mut cmd_err = user_error(err);
+                cmd_err.extend_hints(hint);
+                cmd_err
+            }
             DiffRenderError::Backend(err) => err.into(),
             DiffRenderError::AccessDenied { .. } => user_error(err),
             DiffRenderError::InvalidRepoPath(_) => user_error(err),
@@ -621,17 +636,7 @@ impl From<ConflictResolveError> for CommandError {
             ConflictResolveError::Backend(err) => err.into(),
             ConflictResolveError::Io(err) => err.into(),
             _ => {
-                let hint = match &err {
-                    ConflictResolveError::ConflictTooComplicated { .. } => Some(
-                        "Edit the conflict markers to resolve this, e.g. with `jj resolve --tool \
-                         :editor`."
-                            .to_owned(),
-                    ),
-                    ConflictResolveError::ExecutableConflict { .. } => {
-                        Some("Use `jj file chmod` to update the executable bit.".to_owned())
-                    }
-                    _ => None,
-                };
+                let hint = err.hint().map(str::to_owned);
                 let mut cmd_err = user_error_with_message("Failed to resolve conflicts", err);
                 cmd_err.extend_hints(hint);
                 cmd_err
@@ -642,7 +647,10 @@ impl From<ConflictResolveError> for CommandError {
 
 impl From<MergeToolPartialResolutionError> for CommandError {
     fn from(err: MergeToolPartialResolutionError) -> Self {
-        user_error(err)
+        let hint = err.source.hint().map(str::to_owned);
+        let mut cmd_err = user_error(err);
+        cmd_err.extend_hints(hint);
+        cmd_err
     }
 }
 
