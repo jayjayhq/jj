@@ -14,6 +14,7 @@
 
 //! Code for working with copies and renames.
 
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::pin::Pin;
@@ -60,6 +61,8 @@ pub struct CopyRecords {
     // Conflicts are excluded by keeping an out of range value.
     sources: HashMap<RepoPathBuf, usize>,
     targets: HashMap<RepoPathBuf, usize>,
+    // All targets of each `source`, including the conflicting ones.
+    targets_by_source: HashMap<RepoPathBuf, BTreeSet<RepoPathBuf>>,
 }
 
 impl CopyRecords {
@@ -89,6 +92,10 @@ impl CopyRecords {
                 // TODO: handle conflicts instead of ignoring both sides.
                 .and_modify(|value| *value = usize::MAX)
                 .or_insert(self.records.len());
+            self.targets_by_source
+                .entry(r.source.clone())
+                .or_default()
+                .insert(r.target.clone());
             self.records.push(r);
         }
     }
@@ -113,16 +120,26 @@ impl CopyRecords {
         self.targets.get(target).and_then(|&i| self.records.get(i))
     }
 
+    /// Gets the other targets of the record's source that sort after its target.
+    fn later_targets(&self, record: &CopyRecord) -> impl Iterator<Item = &RepoPathBuf> {
+        self.targets_by_source
+            .get(&record.source)
+            .into_iter()
+            .flat_map(|targets| targets.iter().rev())
+            .take_while(|target| **target > record.target)
+            .filter(|target| self.for_target(target).is_some())
+    }
+
     /// Gets all copy records.
     pub fn iter(&self) -> impl Iterator<Item = &CopyRecord> {
         self.records.iter()
     }
 }
 
-/// Whether or not the source path was deleted.
+/// Whether the source path was copied or renamed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CopyOperation {
-    /// The source path was not deleted.
+    /// The source path was not deleted, or was renamed to another destination.
     Copy,
     /// The source path was renamed to the destination.
     Rename,
@@ -188,7 +205,7 @@ pub fn copies_tree_diff_stream<'a>(
             ready(!skip)
         })
         .map(move |diff_entry| {
-            let Some(CopyRecord { source, .. }) = copy_records.for_target(&diff_entry.path) else {
+            let Some(record) = copy_records.for_target(&diff_entry.path) else {
                 return Either::Left(ready(CopiesTreeDiffEntry {
                     path: CopiesTreeDiffEntryPath {
                         source: None,
@@ -203,7 +220,8 @@ pub fn copies_tree_diff_stream<'a>(
                 let (copy_op, values) = match resolve_copy_source(
                     &source_tree,
                     &target_tree,
-                    source,
+                    copy_records,
+                    record,
                     diff_entry.values,
                 )
                 .await
@@ -214,7 +232,7 @@ pub fn copies_tree_diff_stream<'a>(
                 };
                 CopiesTreeDiffEntry {
                     path: CopiesTreeDiffEntryPath {
-                        source: Some((source.to_owned(), copy_op)),
+                        source: Some((record.source.clone(), copy_op)),
                         target: diff_entry.path,
                     },
                     values,
@@ -228,19 +246,39 @@ pub fn copies_tree_diff_stream<'a>(
 async fn resolve_copy_source(
     source_tree: &MergedTree,
     target_tree: &MergedTree,
-    source: &RepoPath,
+    copy_records: &CopyRecords,
+    record: &CopyRecord,
     values: BackendResult<Diff<MergedTreeValue>>,
 ) -> BackendResult<(CopyOperation, Diff<MergedTreeValue>)> {
+    let source = &record.source;
     let target_value = values?.after;
     let source_value = source_tree.path_value(source).await?;
-    // If the source path is deleted in the target tree, it's a rename.
     let source_value_at_target = target_tree.path_value(source).await?;
-    let copy_op = if source_value_at_target.is_absent() || source_value_at_target.is_tree() {
+    let source_deleted = source_value_at_target.is_absent() || source_value_at_target.is_tree();
+    // If the source path is deleted in the target tree, it's a rename. If there are
+    // multiple targets, only the last one is a rename, as in Git.
+    let copy_op = if source_deleted && !has_later_target(source_tree, copy_records, record).await? {
         CopyOperation::Rename
     } else {
         CopyOperation::Copy
     };
     Ok((copy_op, Diff::new(source_value, target_value)))
+}
+
+/// Returns whether the record's source has a later target in the diff.
+async fn has_later_target(
+    source_tree: &MergedTree,
+    copy_records: &CopyRecords,
+    record: &CopyRecord,
+) -> BackendResult<bool> {
+    for target in copy_records.later_targets(record) {
+        // When diffing a merge commit, a target may already exist in the source tree
+        // because it was added by one of the parents.
+        if source_tree.path_value(target).await?.is_absent() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Maps `CopyId`s to `CopyHistory`s
