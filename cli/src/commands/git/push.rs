@@ -1189,9 +1189,7 @@ impl RejectedRefUpdateReason {
 impl From<RejectedRefUpdateReason> for CommandError {
     fn from(reason: RejectedRefUpdateReason) -> Self {
         let RejectedRefUpdateReason { message, hint } = reason;
-        let mut cmd_err = user_error(message);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        user_error(message).with_hints(hint)
     }
 }
 

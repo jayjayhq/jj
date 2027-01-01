@@ -343,9 +343,7 @@ where
             // From<RevsetParseError>, but with different message
             let hint = revset_parse_error_hint(&err);
             let message = format!("Failed to parse name pattern: {}", err.kind());
-            let mut cmd_err = user_error_with_message(message, err);
-            cmd_err.extend_hints(hint);
-            cmd_err
+            user_error_with_message(message, err).with_hints(hint)
         })?;
     print_parse_diagnostics(ui, "In name pattern", &diagnostics)?;
     Ok(StringExpression::union_all(expressions))
@@ -367,9 +365,7 @@ where
             "Failed to parse name pattern or remote symbol: {}",
             err.kind()
         );
-        let mut cmd_err = user_error_with_message(message, err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        user_error_with_message(message, err).with_hints(hint)
     };
     let mut diagnostics = RevsetDiagnostics::new();
     let mut name_expressions = Vec::new();
@@ -484,9 +480,7 @@ fn parse_remote_string_expression(
             name.as_symbol(),
             err.kind()
         );
-        let mut cmd_err = config_error_with_message(message, err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        config_error_with_message(message, err).with_hints(hint)
     })?;
     print_parse_diagnostics(
         ui,

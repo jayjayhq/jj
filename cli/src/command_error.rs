@@ -135,6 +135,12 @@ impl CommandError {
         self
     }
 
+    /// Returns error with 0 or more plain-text `hints` attached.
+    pub fn with_hints(mut self, hints: impl IntoIterator<Item = String>) -> Self {
+        self.extend_hints(hints);
+        self
+    }
+
     /// Appends plain-text `hint` to the error.
     pub fn add_hint(&mut self, hint: impl Into<String>) {
         self.hints.push(ErrorHint::PlainText(hint.into()));
@@ -417,9 +423,7 @@ impl From<ConfigFileSaveError> for CommandError {
 impl From<ConfigGetError> for CommandError {
     fn from(err: ConfigGetError) -> Self {
         let hint = config_get_error_hint(&err);
-        let mut cmd_err = config_error(err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        config_error(err).with_hints(hint)
     }
 }
 
@@ -431,9 +435,7 @@ impl From<ConfigLoadError> for CommandError {
                 .as_ref()
                 .map(|path| format!("Check the config file: {}", path.display())),
         };
-        let mut cmd_err = config_error(err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        config_error(err).with_hints(hint)
     }
 }
 
@@ -443,9 +445,7 @@ impl From<ConfigMigrateError> for CommandError {
             .source_path
             .as_ref()
             .map(|path| format!("Check the config file: {}", path.display()));
-        let mut cmd_err = config_error(err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        config_error(err).with_hints(hint)
     }
 }
 
@@ -536,9 +536,7 @@ impl From<OpsetEvaluationError> for CommandError {
         match err {
             OpsetEvaluationError::OpsetResolution(err) => {
                 let hint = opset_resolution_error_hint(&err);
-                let mut cmd_err = user_error(err);
-                cmd_err.extend_hints(hint);
-                cmd_err
+                user_error(err).with_hints(hint)
             }
             OpsetEvaluationError::OpHeadsStore(err) => err.into(),
             OpsetEvaluationError::OpStore(err) => err.into(),
@@ -634,9 +632,7 @@ impl From<ConflictResolveError> for CommandError {
                     }
                     _ => None,
                 };
-                let mut cmd_err = user_error_with_message("Failed to resolve conflicts", err);
-                cmd_err.extend_hints(hint);
-                cmd_err
+                user_error_with_message("Failed to resolve conflicts", err).with_hints(hint)
             }
         }
     }
@@ -675,9 +671,7 @@ impl From<TempTextEditError> for CommandError {
             let name = err.name.as_deref().unwrap_or("file");
             format!("Edited {name} is left in {path}", path = path.display())
         });
-        let mut cmd_err = user_error(err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        user_error(err).with_hints(hint)
     }
 }
 
@@ -733,10 +727,8 @@ jj currently does not support partial clones. To use jj with this repository, tr
                 GitImportError::GitRepoAtWorkdir(_) => None,
                 GitImportError::UnexpectedBackend(_) => None,
             };
-            let mut cmd_err =
-                user_error_with_message("Failed to import refs from underlying Git repo", err);
-            cmd_err.extend_hints(hint);
-            cmd_err
+            user_error_with_message("Failed to import refs from underlying Git repo", err)
+                .with_hints(hint)
         }
     }
 
@@ -839,10 +831,8 @@ impl From<RevsetEvaluationError> for CommandError {
 impl From<FilesetParseError> for CommandError {
     fn from(err: FilesetParseError) -> Self {
         let hint = fileset_parse_error_hint(&err);
-        let mut cmd_err =
-            user_error_with_message(format!("Failed to parse fileset: {}", err.kind()), err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        user_error_with_message(format!("Failed to parse fileset: {}", err.kind()), err)
+            .with_hints(hint)
     }
 }
 
@@ -861,19 +851,15 @@ impl From<RecoverWorkspaceError> for CommandError {
 impl From<RevsetParseError> for CommandError {
     fn from(err: RevsetParseError) -> Self {
         let hint = revset_parse_error_hint(&err);
-        let mut cmd_err =
-            user_error_with_message(format!("Failed to parse revset: {}", err.kind()), err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        user_error_with_message(format!("Failed to parse revset: {}", err.kind()), err)
+            .with_hints(hint)
     }
 }
 
 impl From<RevsetResolutionError> for CommandError {
     fn from(err: RevsetResolutionError) -> Self {
         let hints = revset_resolution_error_hints(&err);
-        let mut cmd_err = user_error(err);
-        cmd_err.extend_hints(hints);
-        cmd_err
+        user_error(err).with_hints(hints)
     }
 }
 
@@ -889,10 +875,8 @@ impl From<UserRevsetEvaluationError> for CommandError {
 impl From<TemplateParseError> for CommandError {
     fn from(err: TemplateParseError) -> Self {
         let hint = template_parse_error_hint(&err);
-        let mut cmd_err =
-            user_error_with_message(format!("Failed to parse template: {}", err.kind()), err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        user_error_with_message(format!("Failed to parse template: {}", err.kind()), err)
+            .with_hints(hint)
     }
 }
 
@@ -905,9 +889,7 @@ impl From<UiPathParseError> for CommandError {
 impl From<clap::Error> for CommandError {
     fn from(err: clap::Error) -> Self {
         let hint = find_source_parse_error_hint(&err);
-        let mut cmd_err = cli_error(err);
-        cmd_err.extend_hints(hint);
-        cmd_err
+        cli_error(err).with_hints(hint)
     }
 }
 
